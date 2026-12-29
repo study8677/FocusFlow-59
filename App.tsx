@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TimerMode, TimerStatus, AIResponse } from './types';
 import { fetchMotivation } from './services/geminiService';
+import { createMotivationRequester } from './services/motivationRequest';
 import { CircularProgress } from './components/CircularProgress';
 import { GlassCard } from './components/GlassCard';
 import { AIStatus } from './components/AIStatus';
@@ -68,17 +69,18 @@ export const App: React.FC = () => {
     return (elapsed / total) * 100;
   }, [timeLeft, getTotalDuration]);
 
+  const motivationRequesterRef = useRef<ReturnType<typeof createMotivationRequester<AIResponse>> | null>(null);
+  if (!motivationRequesterRef.current) {
+    motivationRequesterRef.current = createMotivationRequester<AIResponse>({
+      fallback: { message: "加油！保持专注。" },
+      onError: (e) => console.error(e),
+      onLoadingChange: setLoadingAI,
+      onSuccess: setAiData,
+    });
+  }
+
   const fetchAIMessage = useCallback(async (currentMode: TimerMode) => {
-    setLoadingAI(true);
-    try {
-      const data = await fetchMotivation(currentMode);
-      setAiData(data);
-    } catch (e) {
-      console.error(e);
-      setAiData({ message: "加油！保持专注。" });
-    } finally {
-      setLoadingAI(false);
-    }
+    await motivationRequesterRef.current?.request(() => fetchMotivation(currentMode));
   }, []);
 
   const handleDownload = () => {
