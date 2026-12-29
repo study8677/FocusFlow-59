@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TimerMode, TimerStatus, AIResponse } from './types';
 import { fetchMotivation } from './services/geminiService';
+import { idleTimerSeconds } from './services/timerSettings';
 import { CircularProgress } from './components/CircularProgress';
 import { GlassCard } from './components/GlassCard';
 import { AIStatus } from './components/AIStatus';
@@ -187,11 +188,9 @@ export const App: React.FC = () => {
     setAutoStartWork(newSettings.autoStartWork);
     setIsSettingsOpen(false);
     
-    // Apply changes: Reset timer to Work mode with new settings only if Idle to avoid disrupting flow
-    // Or just update current timeLeft if currently IDLE and in Work mode matching old config
-    if (status === TimerStatus.IDLE && mode === TimerMode.WORK) {
-        setTimeLeft(newSettings.work * 60);
-    }
+    // Apply the current phase duration only while idle to avoid disrupting a live countdown.
+    const nextSeconds = idleTimerSeconds(status, mode, newSettings.work, newSettings.breakTime);
+    if (nextSeconds !== undefined) setTimeLeft(nextSeconds);
   };
 
   // Theme Colors
