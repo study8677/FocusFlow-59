@@ -152,7 +152,7 @@ export const App: React.FC = () => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [status]);
+  }, [status, mode]);
 
   const toggleTimer = () => {
     if (status === TimerStatus.RUNNING) {
