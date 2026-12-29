@@ -24,6 +24,7 @@ const Toggle: React.FC<{ label: string; checked: boolean; onChange: (val: boolea
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={`${
