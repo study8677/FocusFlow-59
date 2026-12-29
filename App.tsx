@@ -82,8 +82,8 @@ export const App: React.FC = () => {
   }, []);
 
   const handleDownload = () => {
-    // Create a dummy file for demonstration
-    const content = "FocusFlow Desktop Version\n\n感谢您下载 FocusFlow 桌面版。\n这是一个演示文件，在实际生产环境中，这里将下载 .exe 安装包。\n\n提示：您可以使用 Chrome 的 '安装 FocusFlow' 功能将其作为桌面应用运行。";
+    // Create a text guide file for demonstration
+    const content = "FocusFlow 桌面版说明\n\n此下载仅为 TXT 演示说明文件，并非 Windows 安装包（.exe）。\n当前仓库不提供 Windows 桌面安装程序。\n\n提示：您可以使用 Chrome 的 '安装 FocusFlow' 功能将其作为桌面应用运行。";
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -340,7 +340,7 @@ export const App: React.FC = () => {
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 group-hover:text-indigo-400 transition-colors">
                     <path fillRule="evenodd" d="M12 2.25a.75.75 0 01.75.75v11.69l3.22-3.22a.75.75 0 111.06 1.06l-4.5 4.5a.75.75 0 01-1.06 0l-4.5-4.5a.75.75 0 111.06-1.06l3.22 3.22V3a.75.75 0 01.75-.75zm-9 13.5a.75.75 0 01.75.75v2.25a1.5 1.5 0 001.5 1.5h13.5a1.5 1.5 0 001.5-1.5V16.5a.75.75 0 011.5 0v2.25a3 3 0 01-3 3H5.25a3 3 0 01-3-3V16.5a.75.75 0 01.75-.75z" clipRule="evenodd" />
                 </svg>
-                下载 Windows 桌面版
+                下载桌面版说明（TXT）
              </button>
         </div>
       </div>
