@@ -5,6 +5,7 @@ import { CircularProgress } from './components/CircularProgress';
 import { GlassCard } from './components/GlassCard';
 import { AIStatus } from './components/AIStatus';
 import { SettingsForm } from './components/SettingsForm';
+import { completedFocusIncrement } from './services/sessionCompletion';
 
 // Sound utilities
 const playNotificationSound = () => {
@@ -49,7 +50,7 @@ export const App: React.FC = () => {
   // Refs for interval
   const timerRef = useRef<number | null>(null);
   // Ref to hold the latest completion handler to avoid stale closures or interval resets
-  const handleTimerCompleteRef = useRef<() => void>(() => {});
+  const handleTimerCompleteRef = useRef<(reason: 'elapsed' | 'skipped') => void>(() => {});
 
   // Helpers
   const formatTime = (seconds: number): string => {
@@ -101,17 +102,15 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleTimerComplete = () => {
+  const handleTimerComplete = (reason: 'elapsed' | 'skipped') => {
     if (timerRef.current) clearInterval(timerRef.current);
     
     if (soundEnabled) {
         playNotificationSound();
     }
 
-    // If we just finished a work session, increment count
-    if (mode === TimerMode.WORK) {
-        setSessionCount(prev => prev + 1);
-    }
+    const increment = completedFocusIncrement(mode, reason);
+    if (increment) setSessionCount(prev => prev + increment);
     
     const nextMode = mode === TimerMode.WORK ? TimerMode.BREAK : TimerMode.WORK;
     setMode(nextMode);
@@ -134,14 +133,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (status === TimerStatus.RUNNING) {
       timerRef.current = window.setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            // Timer Finished
-            handleTimerCompleteRef.current();
-            return 0;
-          }
-          return prev - 1;
-        });
+        setTimeLeft(prev => Math.max(0, prev - 1));
       }, 1000);
     } else {
       if (timerRef.current) {
@@ -153,6 +145,13 @@ export const App: React.FC = () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [status]);
+
+  useEffect(() => {
+    // React may replay state updaters; complete the phase only after the countdown reaches zero.
+    if (status === TimerStatus.RUNNING && timeLeft === 0) {
+      handleTimerCompleteRef.current('elapsed');
+    }
+  }, [status, timeLeft]);
 
   const toggleTimer = () => {
     if (status === TimerStatus.RUNNING) {
@@ -170,7 +169,7 @@ export const App: React.FC = () => {
   };
 
   const skipPhase = () => {
-    handleTimerComplete();
+    handleTimerComplete('skipped');
   };
 
   const handleSaveSettings = (newSettings: {
