@@ -8,22 +8,44 @@ import { SettingsForm } from './components/SettingsForm';
 
 // Sound utilities
 const playNotificationSound = () => {
-  const context = new (window.AudioContext || (window as any).webkitAudioContext)();
-  const oscillator = context.createOscillator();
-  const gainNode = context.createGain();
+  let context: AudioContext | undefined;
+  const releaseContext = () => {
+    if (!context) return;
+    const openedContext = context;
+    context = undefined;
+    // Closing is best-effort too, including synchronous or rejected failures.
+    try {
+      void openedContext.close().catch(() => {});
+    } catch {
+      // Notification audio must never affect timer state.
+    }
+  };
 
-  oscillator.connect(gainNode);
-  gainNode.connect(context.destination);
+  try {
+    const AudioContextClass = window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    context = new AudioContextClass();
+    const oscillator = context.createOscillator();
+    const gainNode = context.createGain();
 
-  oscillator.type = 'sine';
-  oscillator.frequency.setValueAtTime(440, context.currentTime); // A4
-  oscillator.frequency.exponentialRampToValueAtTime(880, context.currentTime + 0.1);
-  
-  gainNode.gain.setValueAtTime(0.5, context.currentTime);
-  gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.5);
+    oscillator.connect(gainNode);
+    gainNode.connect(context.destination);
 
-  oscillator.start();
-  oscillator.stop(context.currentTime + 0.5);
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(440, context.currentTime); // A4
+    oscillator.frequency.exponentialRampToValueAtTime(880, context.currentTime + 0.1);
+
+    gainNode.gain.setValueAtTime(0.5, context.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.5);
+
+    oscillator.onended = releaseContext;
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.5);
+  } catch {
+    // A missing or unusable audio device should not stop the phase transition.
+    releaseContext();
+  }
 };
 
 export const App: React.FC = () => {
