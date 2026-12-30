@@ -48,6 +48,13 @@ export const App: React.FC = () => {
   
   // Refs for interval
   const timerRef = useRef<number | null>(null);
+  const remainingMs = useRef(50 * 60 * 1000);
+  const deadline = useRef<number | null>(null);
+  const setPhaseTime = (seconds: number) => {
+    deadline.current = null;
+    remainingMs.current = seconds * 1000;
+    setTimeLeft(seconds);
+  };
   // Ref to hold the latest completion handler to avoid stale closures or interval resets
   const handleTimerCompleteRef = useRef<() => void>(() => {});
 
@@ -115,7 +122,7 @@ export const App: React.FC = () => {
     
     const nextMode = mode === TimerMode.WORK ? TimerMode.BREAK : TimerMode.WORK;
     setMode(nextMode);
-    setTimeLeft(nextMode === TimerMode.WORK ? workMinutes * 60 : breakMinutes * 60);
+    setPhaseTime(nextMode === TimerMode.WORK ? workMinutes * 60 : breakMinutes * 60);
 
     // Auto-start logic
     const shouldAutoStart = nextMode === TimerMode.WORK ? autoStartWork : autoStartBreak;
@@ -130,32 +137,35 @@ export const App: React.FC = () => {
     handleTimerCompleteRef.current = handleTimerComplete;
   }, [mode, workMinutes, breakMinutes, soundEnabled, autoStartBreak, autoStartWork, fetchAIMessage]);
 
-  // Timer Logic
-  useEffect(() => {
-    if (status === TimerStatus.RUNNING) {
-      timerRef.current = window.setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            // Timer Finished
-            handleTimerCompleteRef.current();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
+  // Reconcile against a monotonic deadline rather than counting callbacks.
+  const reconcile = useCallback(() => {
+    if (deadline.current === null) return false;
+    remainingMs.current = Math.max(0, deadline.current - performance.now());
+    if (remainingMs.current === 0) {
+      deadline.current = null;
+      handleTimerCompleteRef.current();
+      return true;
     }
+    setTimeLeft(Math.ceil(remainingMs.current / 1000));
+    return false;
+  }, []);
 
+  useEffect(() => {
+    if (status !== TimerStatus.RUNNING) return;
+    deadline.current = performance.now() + remainingMs.current;
+    const interval = window.setInterval(reconcile, 250);
+    timerRef.current = interval;
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      window.clearInterval(interval);
+      deadline.current = null;
     };
-  }, [status]);
+  }, [status, mode, reconcile]);
 
   const toggleTimer = () => {
     if (status === TimerStatus.RUNNING) {
+      if (reconcile()) return;
+      deadline.current = null;
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
       setStatus(TimerStatus.PAUSED);
     } else {
       setStatus(TimerStatus.RUNNING);
@@ -165,7 +175,7 @@ export const App: React.FC = () => {
   const resetTimer = () => {
     setStatus(TimerStatus.IDLE);
     setMode(TimerMode.WORK);
-    setTimeLeft(workMinutes * 60);
+    setPhaseTime(workMinutes * 60);
     fetchAIMessage(TimerMode.WORK);
   };
 
@@ -190,7 +200,7 @@ export const App: React.FC = () => {
     // Apply changes: Reset timer to Work mode with new settings only if Idle to avoid disrupting flow
     // Or just update current timeLeft if currently IDLE and in Work mode matching old config
     if (status === TimerStatus.IDLE && mode === TimerMode.WORK) {
-        setTimeLeft(newSettings.work * 60);
+        setPhaseTime(newSettings.work * 60);
     }
   };
 
