@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { parseDuration } from '../services/durationSettings';
 
 interface SettingsFormProps {
   initialWork: number;
@@ -49,17 +50,25 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({
   onSave,
   onCancel,
 }) => {
-  const [work, setWork] = useState(initialWork);
-  const [breakTime, setBreakTime] = useState(initialBreak);
+  const [work, setWork] = useState(String(initialWork));
+  const [breakTime, setBreakTime] = useState(String(initialBreak));
+  const [attemptedSave, setAttemptedSave] = useState(false);
   const [sound, setSound] = useState(initialSound);
   const [autoStartBreak, setAutoStartBreak] = useState(initialAutoStartBreak);
   const [autoStartWork, setAutoStartWork] = useState(initialAutoStartWork);
 
+  const validWork = parseDuration(work, 120);
+  const validBreak = parseDuration(breakTime, 60);
+  const workInvalid = attemptedSave && validWork === null;
+  const breakInvalid = attemptedSave && validBreak === null;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setAttemptedSave(true);
+    if (validWork === null || validBreak === null) return;
     onSave({
-        work, 
-        breakTime, 
+        work: validWork,
+        breakTime: validBreak,
         sound, 
         autoStartBreak, 
         autoStartWork
@@ -82,28 +91,32 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({
                 专注时长
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 id="work"
-                min="1"
-                max="120"
                 value={work}
-                onChange={(e) => setWork(Math.max(1, parseInt(e.target.value) || 0))}
+                aria-invalid={workInvalid}
+                aria-describedby={workInvalid ? 'work-error' : undefined}
+                onChange={(e) => setWork(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-center font-mono focus:ring-1 focus:ring-indigo-500 focus:outline-none"
               />
+              {workInvalid && <p id="work-error" role="alert" className="text-xs text-red-300">专注时长必须为 1–120 分钟的整数。</p>}
             </div>
             <div className="space-y-2">
               <label htmlFor="break" className="block text-xs text-pink-300">
                 休息时长
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 id="break"
-                min="1"
-                max="60"
                 value={breakTime}
-                onChange={(e) => setBreakTime(Math.max(1, parseInt(e.target.value) || 0))}
+                aria-invalid={breakInvalid}
+                aria-describedby={breakInvalid ? 'break-error' : undefined}
+                onChange={(e) => setBreakTime(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-center font-mono focus:ring-1 focus:ring-pink-500 focus:outline-none"
               />
+              {breakInvalid && <p id="break-error" role="alert" className="text-xs text-red-300">休息时长必须为 1–60 分钟的整数。</p>}
             </div>
           </div>
         </div>
