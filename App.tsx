@@ -221,6 +221,11 @@ export const App: React.FC = () => {
           </div>
         </header>
 
+        {/* Announce only phase changes; the countdown and controls stay outside. */}
+        <div role="status" aria-live="polite" aria-atomic="true" lang="en" className="sr-only">
+          {isWork ? 'FOCUS' : 'BREAK'}
+        </div>
+
         {/* Main Card */}
         <GlassCard className="p-8 flex flex-col items-center justify-center relative overflow-hidden min-h-[460px]">
             {/* Background Glow */}
