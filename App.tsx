@@ -40,6 +40,7 @@ export const App: React.FC = () => {
   const [mode, setMode] = useState<TimerMode>(TimerMode.WORK);
   const [status, setStatus] = useState<TimerStatus>(TimerStatus.IDLE);
   const [timeLeft, setTimeLeft] = useState<number>(50 * 60);
+  const [phaseDuration, setPhaseDuration] = useState<number>(50 * 60);
   const [sessionCount, setSessionCount] = useState<number>(0);
   
   // AI State
@@ -58,15 +59,11 @@ export const App: React.FC = () => {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const getTotalDuration = useCallback(() => {
-    return mode === TimerMode.WORK ? workMinutes * 60 : breakMinutes * 60;
-  }, [mode, workMinutes, breakMinutes]);
-
+  // A running or paused phase retains the duration with which it began.
   const getProgress = useCallback(() => {
-    const total = getTotalDuration();
-    const elapsed = total - timeLeft;
-    return (elapsed / total) * 100;
-  }, [timeLeft, getTotalDuration]);
+    if (phaseDuration <= 0) return 0;
+    return Math.max(0, Math.min(100, (1 - timeLeft / phaseDuration) * 100));
+  }, [timeLeft, phaseDuration]);
 
   const fetchAIMessage = useCallback(async (currentMode: TimerMode) => {
     setLoadingAI(true);
@@ -115,7 +112,9 @@ export const App: React.FC = () => {
     
     const nextMode = mode === TimerMode.WORK ? TimerMode.BREAK : TimerMode.WORK;
     setMode(nextMode);
-    setTimeLeft(nextMode === TimerMode.WORK ? workMinutes * 60 : breakMinutes * 60);
+    const nextDuration = (nextMode === TimerMode.WORK ? workMinutes : breakMinutes) * 60;
+    setPhaseDuration(nextDuration);
+    setTimeLeft(nextDuration);
 
     // Auto-start logic
     const shouldAutoStart = nextMode === TimerMode.WORK ? autoStartWork : autoStartBreak;
@@ -165,6 +164,7 @@ export const App: React.FC = () => {
   const resetTimer = () => {
     setStatus(TimerStatus.IDLE);
     setMode(TimerMode.WORK);
+    setPhaseDuration(workMinutes * 60);
     setTimeLeft(workMinutes * 60);
     fetchAIMessage(TimerMode.WORK);
   };
@@ -190,6 +190,7 @@ export const App: React.FC = () => {
     // Apply changes: Reset timer to Work mode with new settings only if Idle to avoid disrupting flow
     // Or just update current timeLeft if currently IDLE and in Work mode matching old config
     if (status === TimerStatus.IDLE && mode === TimerMode.WORK) {
+        setPhaseDuration(newSettings.work * 60);
         setTimeLeft(newSettings.work * 60);
     }
   };
