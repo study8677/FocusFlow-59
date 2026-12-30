@@ -26,6 +26,12 @@ const playNotificationSound = () => {
   oscillator.stop(context.currentTime + 0.5);
 };
 
+const localDateKey = (date: Date = new Date()): string => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
 export const App: React.FC = () => {
   // Settings State
   const [workMinutes, setWorkMinutes] = useState<number>(50);
@@ -41,13 +47,13 @@ export const App: React.FC = () => {
   const [status, setStatus] = useState<TimerStatus>(TimerStatus.IDLE);
   const [timeLeft, setTimeLeft] = useState<number>(50 * 60);
   const [sessionCount, setSessionCount] = useState<number>(0);
+  const sessionDateRef = useRef<string>(localDateKey());
   
   // AI State
   const [aiData, setAiData] = useState<AIResponse | null>(null);
   const [loadingAI, setLoadingAI] = useState<boolean>(false);
   
   // Refs for interval
-  const timerRef = useRef<number | null>(null);
   // Ref to hold the latest completion handler to avoid stale closures or interval resets
   const handleTimerCompleteRef = useRef<() => void>(() => {});
 
@@ -67,6 +73,14 @@ export const App: React.FC = () => {
     const elapsed = total - timeLeft;
     return (elapsed / total) * 100;
   }, [timeLeft, getTotalDuration]);
+
+  const syncSessionDate = useCallback(() => {
+    const today = localDateKey();
+    if (sessionDateRef.current !== today) {
+      sessionDateRef.current = today;
+      setSessionCount(0);
+    }
+  }, []);
 
   const fetchAIMessage = useCallback(async (currentMode: TimerMode) => {
     setLoadingAI(true);
@@ -101,16 +115,32 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Reset the daily count at local midnight and when returning to the tab
+  useEffect(() => {
+    syncSessionDate();
+    const interval = window.setInterval(syncSessionDate, 1000);
+    document.addEventListener('visibilitychange', syncSessionDate);
+    window.addEventListener('focus', syncSessionDate);
+    window.addEventListener('pageshow', syncSessionDate);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', syncSessionDate);
+      window.removeEventListener('focus', syncSessionDate);
+      window.removeEventListener('pageshow', syncSessionDate);
+    };
+  }, [syncSessionDate]);
+
   const handleTimerComplete = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    
     if (soundEnabled) {
         playNotificationSound();
     }
 
-    // If we just finished a work session, increment count
+    // If we just finished a work session, credit it to the completion date
     if (mode === TimerMode.WORK) {
-        setSessionCount(prev => prev + 1);
+        const completedOn = localDateKey();
+        const sameDay = sessionDateRef.current === completedOn;
+        sessionDateRef.current = completedOn;
+        setSessionCount(prev => sameDay ? prev + 1 : 1);
     }
     
     const nextMode = mode === TimerMode.WORK ? TimerMode.BREAK : TimerMode.WORK;
@@ -132,27 +162,18 @@ export const App: React.FC = () => {
 
   // Timer Logic
   useEffect(() => {
-    if (status === TimerStatus.RUNNING) {
-      timerRef.current = window.setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            // Timer Finished
-            handleTimerCompleteRef.current();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
+    if (status !== TimerStatus.RUNNING) return;
+    const timer = window.setInterval(() => {
+      setTimeLeft(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
   }, [status]);
+
+  useEffect(() => {
+    if (status === TimerStatus.RUNNING && timeLeft === 0) {
+      handleTimerCompleteRef.current();
+    }
+  }, [status, timeLeft]);
 
   const toggleTimer = () => {
     if (status === TimerStatus.RUNNING) {
