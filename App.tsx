@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { TimerMode, TimerStatus, AIResponse } from './types';
 import { fetchMotivation } from './services/geminiService';
 import { CircularProgress } from './components/CircularProgress';
@@ -48,6 +48,15 @@ export const App: React.FC = () => {
   
   // Refs for interval
   const timerRef = useRef<number | null>(null);
+  const primaryControlRef = useRef<HTMLButtonElement>(null);
+  const restoreResetFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (status === TimerStatus.IDLE && restoreResetFocus.current) {
+      restoreResetFocus.current = false;
+      primaryControlRef.current?.focus();
+    }
+  }, [status]);
   // Ref to hold the latest completion handler to avoid stale closures or interval resets
   const handleTimerCompleteRef = useRef<() => void>(() => {});
 
@@ -163,6 +172,8 @@ export const App: React.FC = () => {
   };
 
   const resetTimer = () => {
+    // Restore focus after the controls render their idle labels.
+    restoreResetFocus.current = true;
     setStatus(TimerStatus.IDLE);
     setMode(TimerMode.WORK);
     setTimeLeft(workMinutes * 60);
@@ -276,6 +287,7 @@ export const App: React.FC = () => {
                     {/* Controls */}
                     <div className="flex gap-4 z-10 w-full max-w-xs">
                         <button
+                            ref={primaryControlRef}
                             onClick={toggleTimer}
                             className={`flex-1 py-3 rounded-xl font-bold text-white shadow-lg transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 ${
                                 isWork 
