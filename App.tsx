@@ -46,8 +46,10 @@ export const App: React.FC = () => {
   const [aiData, setAiData] = useState<AIResponse | null>(null);
   const [loadingAI, setLoadingAI] = useState<boolean>(false);
   
-  // Refs for interval
+  // Refs for interval and settings focus management
   const timerRef = useRef<number | null>(null);
+  const settingsToggleRef = useRef<HTMLButtonElement>(null);
+  const wasSettingsOpen = useRef<boolean>(false);
   // Ref to hold the latest completion handler to avoid stale closures or interval resets
   const handleTimerCompleteRef = useRef<() => void>(() => {});
 
@@ -100,6 +102,27 @@ export const App: React.FC = () => {
     fetchAIMessage(TimerMode.WORK);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Return keyboard focus to the settings toggle after Save, Cancel or Escape closes the form
+  useEffect(() => {
+    if (wasSettingsOpen.current && !isSettingsOpen) {
+      settingsToggleRef.current?.focus();
+    }
+    wasSettingsOpen.current = isSettingsOpen;
+  }, [isSettingsOpen]);
+
+  // Escape cancels the settings draft without saving
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        setIsSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSettingsOpen]);
 
   const handleTimerComplete = () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -227,10 +250,15 @@ export const App: React.FC = () => {
             <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full blur-[80px] opacity-20 pointer-events-none transition-colors duration-1000 ${isWork ? 'bg-indigo-600' : 'bg-pink-600'}`}></div>
 
             {/* Settings Toggle Button */}
-            <button 
+            <button
+                type="button"
+                ref={settingsToggleRef}
                 onClick={() => setIsSettingsOpen(!isSettingsOpen)}
                 className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white transition-colors z-20 rounded-full hover:bg-white/10"
                 title="Settings"
+                aria-label={isSettingsOpen ? 'Close settings' : 'Settings'}
+                aria-expanded={isSettingsOpen}
+                aria-controls="settings-panel"
             >
                 {isSettingsOpen ? (
                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">

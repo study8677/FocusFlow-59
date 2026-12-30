@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 interface SettingsFormProps {
   initialWork: number;
@@ -49,30 +49,60 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({
   onSave,
   onCancel,
 }) => {
-  const [work, setWork] = useState(initialWork);
-  const [breakTime, setBreakTime] = useState(initialBreak);
+  const [workDraft, setWorkDraft] = useState(String(initialWork));
+  const [breakDraft, setBreakDraft] = useState(String(initialBreak));
   const [sound, setSound] = useState(initialSound);
   const [autoStartBreak, setAutoStartBreak] = useState(initialAutoStartBreak);
   const [autoStartWork, setAutoStartWork] = useState(initialAutoStartWork);
+  const [errors, setErrors] = useState<{ work?: string; break?: string }>({});
+  const workInputRef = useRef<HTMLInputElement>(null);
+  const breakInputRef = useRef<HTMLInputElement>(null);
+
+  const parseMinutes = (raw: string, min: number, max: number): number | null => {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const value = Number(trimmed);
+    if (!Number.isInteger(value) || value < min || value > max) return null;
+    return value;
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: { work?: string; break?: string } = {};
+    const work = parseMinutes(workDraft, 1, 120);
+    const breakTime = parseMinutes(breakDraft, 1, 60);
+    if (work === null) {
+      nextErrors.work = '专注时长需在 1 到 120 分钟之间。';
+    }
+    if (breakTime === null) {
+      nextErrors.break = '休息时长需在 1 到 60 分钟之间。';
+    }
+    setErrors(nextErrors);
+    if (nextErrors.work) {
+      workInputRef.current?.focus();
+      return;
+    }
+    if (nextErrors.break) {
+      breakInputRef.current?.focus();
+      return;
+    }
+    if (work === null || breakTime === null) return;
     onSave({
-        work, 
-        breakTime, 
-        sound, 
-        autoStartBreak, 
+        work,
+        breakTime,
+        sound,
+        autoStartBreak,
         autoStartWork
     });
   };
 
   return (
-    <div className="w-full h-full flex flex-col p-4 animate-fade-in overflow-y-auto custom-scrollbar">
+    <div id="settings-panel" className="w-full h-full flex flex-col p-4 animate-fade-in overflow-y-auto custom-scrollbar">
       <div className="text-center mb-4">
-        <h2 className="text-xl font-bold text-white">偏好设置</h2>
+        <h2 id="settings-title" className="text-xl font-bold text-white">偏好设置</h2>
       </div>
       
-      <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-5">
+      <form onSubmit={handleSubmit} aria-labelledby="settings-title" noValidate className="flex-1 flex flex-col gap-5">
         {/* Time Settings */}
         <div className="space-y-4">
           <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">时间 (分钟)</h3>
@@ -82,28 +112,46 @@ export const SettingsForm: React.FC<SettingsFormProps> = ({
                 专注时长
               </label>
               <input
+                ref={workInputRef}
                 type="number"
                 id="work"
                 min="1"
                 max="120"
-                value={work}
-                onChange={(e) => setWork(Math.max(1, parseInt(e.target.value) || 0))}
+                value={workDraft}
+                aria-invalid={errors.work ? true : undefined}
+                aria-describedby={errors.work ? 'work-error' : undefined}
+                onChange={(e) => {
+                  setWorkDraft(e.target.value);
+                  if (errors.work) setErrors((prev) => ({ ...prev, work: undefined }));
+                }}
                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-center font-mono focus:ring-1 focus:ring-indigo-500 focus:outline-none"
               />
+              {errors.work && (
+                <p id="work-error" role="alert" className="text-xs text-red-400">{errors.work}</p>
+              )}
             </div>
             <div className="space-y-2">
               <label htmlFor="break" className="block text-xs text-pink-300">
                 休息时长
               </label>
               <input
+                ref={breakInputRef}
                 type="number"
                 id="break"
                 min="1"
                 max="60"
-                value={breakTime}
-                onChange={(e) => setBreakTime(Math.max(1, parseInt(e.target.value) || 0))}
+                value={breakDraft}
+                aria-invalid={errors.break ? true : undefined}
+                aria-describedby={errors.break ? 'break-error' : undefined}
+                onChange={(e) => {
+                  setBreakDraft(e.target.value);
+                  if (errors.break) setErrors((prev) => ({ ...prev, break: undefined }));
+                }}
                 className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-center font-mono focus:ring-1 focus:ring-pink-500 focus:outline-none"
               />
+              {errors.break && (
+                <p id="break-error" role="alert" className="text-xs text-red-400">{errors.break}</p>
+              )}
             </div>
           </div>
         </div>
