@@ -1,3 +1,4 @@
+import { loadPreferences, savePreferences } from './preferences';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TimerMode, TimerStatus, AIResponse } from './types';
 import { fetchMotivation } from './services/geminiService';
@@ -28,18 +29,19 @@ const playNotificationSound = () => {
 
 export const App: React.FC = () => {
   // Settings State
-  const [workMinutes, setWorkMinutes] = useState<number>(50);
-  const [breakMinutes, setBreakMinutes] = useState<number>(10);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const [autoStartBreak, setAutoStartBreak] = useState<boolean>(false);
-  const [autoStartWork, setAutoStartWork] = useState<boolean>(false);
+  const [initial] = useState(loadPreferences);
+  const [workMinutes, setWorkMinutes] = useState<number>(initial.work);
+  const [breakMinutes, setBreakMinutes] = useState<number>(initial.breakTime);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(initial.sound);
+  const [autoStartBreak, setAutoStartBreak] = useState<boolean>(initial.autoStartBreak);
+  const [autoStartWork, setAutoStartWork] = useState<boolean>(initial.autoStartWork);
   
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
   // Timer State
   const [mode, setMode] = useState<TimerMode>(TimerMode.WORK);
   const [status, setStatus] = useState<TimerStatus>(TimerStatus.IDLE);
-  const [timeLeft, setTimeLeft] = useState<number>(50 * 60);
+  const [timeLeft, setTimeLeft] = useState<number>(initial.work * 60);
   const [sessionCount, setSessionCount] = useState<number>(0);
   
   // AI State
@@ -180,6 +182,7 @@ export const App: React.FC = () => {
       autoStartBreak: boolean;
       autoStartWork: boolean;
     }) => {
+    savePreferences(newSettings);
     setWorkMinutes(newSettings.work);
     setBreakMinutes(newSettings.breakTime);
     setSoundEnabled(newSettings.sound);
